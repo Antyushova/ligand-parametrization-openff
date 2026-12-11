@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Отчет по параметризации лигандов</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 40px; background: #f8fafc; color: #1e293b; }
+        .container { max-width: 1250px; margin: 0 auto; background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h1 { margin-top: 0; color: #0f172a; }
+        .summary { color: #64748b; margin-bottom: 24px; }
+        .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+        .chart-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+        th { background: #1e293b; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .status-ok { color: #16a34a; font-weight: 600; background: #dcfce7; padding: 4px 10px; border-radius: 12px; font-size: 13px; }
+        .status-err { color: #dc2626; font-weight: 600; background: #fee2e2; padding: 4px 10px; border-radius: 12px; font-size: 13px; }
+        .mol-img { width: 110px; height: 80px; object-fit: contain; background: #fff; border: 1px solid #f1f5f9; border-radius: 6px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Отчет: Параметризация лигандов</h1>
+    <p class="summary">Всего обработано записей: <strong>{{ molecules|length }}</strong></p>
+
+    <div class="charts">
+        <div class="chart-box">
+            <canvas id="barChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <canvas id="scatterChart"></canvas>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Молекула</th>
+                <th>2D-структура</th>
+                <th>Статус</th>
+                <th>Max |Δq| (e)</th>
+                <th>RMSD зарядов (e)</th>
+                <th>ΔE OpenMM/GMX (кДж/моль)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in molecules %}
+            <tr>
+                <td><strong>{{ row.name }}</strong></td>
+                <td>
+                    {% if row.image %}
+                        <img src="{{ row.image }}" alt="{{ row.name }}" class="mol-img">
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+                <td>
+                    {% if row.status == 'OK' %}
+                        <span class="status-ok">OK</span>
+                    {% else %}
+                        <span class="status-err">{{ row.status }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ "%.4f"|format(row.max_diff) if row.max_diff is not none else "—" }}</td>
+                <td>{{ "%.4f"|format(row.rmsd) if row.rmsd is not none else "—" }}</td>
+                <td>{{ "%.2e"|format(row.energy_diff) if row.energy_diff is not none else "—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    const dataRows = {{ molecules | tojson }};
+    const valid = dataRows.filter(r => r.max_diff !== null && r.rmsd !== null);
+
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels: valid.map(r => r.name),
+            datasets: [{
+                label: 'Max |Δq| (e)',
+                data: valid.map(r => r.max_diff),
+                backgroundColor: 'rgba(56, 189, 248, 0.75)'
+            }]
+        },
+        options: {
+            plugins: { title: { display: true, text: 'Максимальное расхождение зарядов (Gasteiger vs AM1-BCC)' } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+
+    new Chart(document.getElementById('scatterChart'), {
+        type: 'scatter',
+        data: {
+            datasets: [{
+                label: 'Молекулы',
+                data: valid.map(r => ({ x: r.rmsd, y: r.max_diff, name: r.name })),
+                backgroundColor: 'rgba(239, 68, 68, 0.75)',
+                pointRadius: 5
+            }]
+        },
+        options: {
+            plugins: {
+                title: { display: true, text: 'Max |Δq| vs RMSD' },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `${ctx.raw.name}: RMSD=${ctx.raw.x.toFixed(4)}, Max|Δq|=${ctx.raw.y.toFixed(4)}`
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'RMSD (e)' } },
+                y: { title: { display: true, text: 'Max |Δq| (e)' } }
+            }
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,11 +1,13 @@
 name: openff
-
 channels:
   - conda-forge
-
 dependencies:
   - python=3.11
   - rdkit
-  - parmed
   - openff-toolkit
-
+  - openmm
+  - parmed
+  - ambertools
+  - pandas
+  - jinja2
+  - matplotlib

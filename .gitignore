@@ -1,4 +1,8 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-
+output/
+output_test/
+*.log
+output_test5/
+pipeline.log
